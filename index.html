@@ -61,4 +61,51 @@ if($('memberLogout'))$('memberLogout').onclick=async()=>{try{await fetch(ADMIN_E
 if($('memberPost'))$('memberPost').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;const status=f.querySelector('.status');status.textContent='등록 중…';try{const payload=Object.fromEntries(new FormData(f));const r=await fetch(ADMIN_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'data',operation:'insert',table:'posts',payload,token:memberToken})});const j=await r.json();if(!r.ok)throw new Error(j.error||'등록 실패');status.textContent='게시글이 등록됐습니다.';f.reset();await refreshPublic();await loadMyPosts()}catch(err){status.textContent=err.message}});
 if(memberToken&&$('memberAuth')){showMember();if(['부총괄','부관리자'].includes(memberRole)){adminToken=memberToken;adminRole=memberRole;$('adminLogin').classList.add('hidden');$('adminPanel').classList.remove('hidden');$('adminPanel').querySelector('b').textContent='직책 로그인됨 · '+adminRole;renderAdmin(memberRole==='부관리자'?'meetings':'works');}}
 refreshPublic();initAuth();if(adminToken&&!memberToken){adminCall({action:'data',operation:'select',table:'notices'}).then(()=>{$('adminLogin').classList.add('hidden');$('adminPanel').classList.remove('hidden');$('adminPanel').querySelector('b').textContent='관리자 로그인됨';renderAdmin('notices')}).catch(()=>{adminToken='';adminRole='';sessionStorage.removeItem('bp_admin_token');sessionStorage.removeItem('bp_admin_role')});}
+</script><script>
+/* Independent admin form handler: remains available even if the main page script has an error. */
+(function(){
+ const endpoint='https://fjullcsghbztzhcqurgr.supabase.co/functions/v1/blackpearl-admin';
+ const apiKey='sb_publishable_SEJmjmRfnyLJXmUMOf0Fdg_6jLj3wb5';
+ function start(){
+  const form=document.getElementById('adminAuth');
+  if(!form||form.dataset.bridgeReady==='yes')return;
+  form.dataset.bridgeReady='yes';
+  const status=document.getElementById('authStatus');
+  const button=document.getElementById('authButton');
+  const input=form.querySelector('[name="password"]');
+  const hint=document.getElementById('setupHint');
+  let mode='setup';
+  const modeButton=document.getElementById('authMode');
+  if(modeButton)modeButton.addEventListener('click',function(){
+   mode=mode==='setup'?'login':'setup';
+   if(hint)hint.textContent=mode==='setup'?'새 관리자 비밀번호를 등록하세요. 10자 이상 입력해 주세요.':'등록한 관리자 비밀번호로 로그인하세요.';
+   if(input){input.value='';input.placeholder=mode==='setup'?'새 관리자 비밀번호 (10자 이상)':'관리자 비밀번호';input.autocomplete=mode==='setup'?'new-password':'current-password';}
+   if(button)button.textContent=mode==='setup'?'비밀번호 등록하고 로그인':'관리자 로그인';
+   if(status)status.textContent='';
+  });
+  form.addEventListener('submit',async function(event){
+   event.preventDefault();event.stopImmediatePropagation();
+   const password=input?input.value:'';
+   if(password.length<10){if(status)status.textContent='비밀번호는 10자 이상 입력해 주세요.';return;}
+   if(button)button.disabled=true;
+   if(status)status.textContent=mode==='setup'?'비밀번호 등록 중…':'로그인 중…';
+   try{
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','apikey':apiKey,'Authorization':'Bearer '+apiKey},body:JSON.stringify({action:mode,password:password,token:''})});
+    const data=await response.json();
+    if(!response.ok){if(response.status===409&&mode==='setup'){mode='login';if(hint)hint.textContent='이미 비밀번호가 등록되어 있습니다. 등록한 비밀번호로 로그인하세요.';if(button)button.textContent='관리자 로그인';if(status)status.textContent=data.error||'이미 비밀번호가 등록되어 있습니다.';return;}throw new Error(data.error||'인증에 실패했습니다.');}
+    if(!data.ok||!data.token)throw new Error('서버에서 로그인 토큰을 받지 못했습니다.');
+    sessionStorage.setItem('bp_admin_token',data.token);sessionStorage.setItem('bp_admin_role',data.role||'관리자');
+    const login=document.getElementById('adminLogin'),panel=document.getElementById('adminPanel');
+    if(panel){panel.classList.remove('hidden');const heading=panel.querySelector('b');if(heading)heading.textContent='관리자 로그인됨 · 관리자';}
+    if(login)login.classList.add('hidden');
+    if(input)input.value='';
+    if(status)status.textContent='로그인되었습니다.';
+    const tabs=document.getElementById('adminTabs'),content=document.getElementById('adminContent');
+    if(tabs&&content){content.innerHTML='<p class="small">로그인 성공. 관리자 자료를 불러오려면 페이지를 새로고침해 주세요.</p>';}
+   }catch(error){if(status)status.textContent=error.message||'연결 오류가 발생했습니다.';}
+   finally{if(button)button.disabled=false;}
+  },true);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
 </script></body></html>
